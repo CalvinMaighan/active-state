@@ -92,7 +92,7 @@ describe("key({ persist: true })", () => {
     expect(get("THEME")).toEqual({ dark: true });
   });
 
-  test("with ssr, hydrates after microtask", async () => {
+  test("with ssr, stays at defaults until hydratePersisted", () => {
     localStorage.setItem(
       "active-state:THEME",
       JSON.stringify({ dark: true }),
@@ -100,8 +100,56 @@ describe("key({ persist: true })", () => {
     key("THEME", { dark: false }, { persist: true });
     init(registeredState(), { ssr: true });
     expect(get("THEME")).toEqual({ dark: false });
-    await new Promise<void>((resolve) => queueMicrotask(resolve));
+    hydratePersisted();
     expect(get("THEME")).toEqual({ dark: true });
+  });
+
+  test("storagePrefix customizes localStorage keys", () => {
+    key("THEME", { dark: false }, { persist: true });
+    init(registeredState(), { storagePrefix: "app.localState:" });
+    set("THEME", { dark: true });
+    expect(localStorage.getItem("app.localState:THEME")).toBe(
+      JSON.stringify({ dark: true }),
+    );
+    expect(localStorage.getItem("active-state:THEME")).toBeNull();
+    expect(storageKey("THEME")).toBe("app.localState:THEME");
+  });
+
+  test("sharePersisted enables cross-tab for all persist keys", () => {
+    key("THEME", { dark: false }, { persist: true });
+    init(registeredState(), { sharePersisted: true });
+
+    applyStoragePayload(
+      "active-state:THEME",
+      JSON.stringify({ dark: true }),
+      localStorage,
+    );
+
+    expect(get("THEME")).toEqual({ dark: true });
+  });
+
+  test("persistIds marks host keys without key(persist)", () => {
+    init(
+      { THEME: { dark: false } },
+      { persistIds: ["THEME"] },
+    );
+    set("THEME", { dark: true });
+    expect(localStorage.getItem(storageKey("THEME"))).toBe(
+      JSON.stringify({ dark: true }),
+    );
+  });
+
+  test("corrupt localStorage entry is removed", () => {
+    key("THEME", { dark: false }, { persist: true });
+    localStorage.setItem("active-state:THEME", "{not-json");
+    init(registeredState());
+    expect(localStorage.getItem("active-state:THEME")).toBeNull();
+    expect(get("THEME")).toEqual({ dark: false });
+  });
+
+  test("bus.observables is exposed", () => {
+    init({ COUNT: 0 });
+    expect(getStateInstance().observables.get("COUNT")?.getValue()).toBe(0);
   });
 
   test("hydratePersisted can be called manually", () => {
@@ -187,3 +235,4 @@ describe("key({ persist: true })", () => {
     );
   });
 });
+

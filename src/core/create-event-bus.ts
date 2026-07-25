@@ -4,6 +4,8 @@ export type EventBus = {
   getSource(id: string): Observable | undefined;
   update(id: string, value: unknown): void;
   keys(): string[];
+  /** Live observables map for host introspection. */
+  readonly observables: Map<string, Observable>;
 };
 
 export type CreateEventBusOptions = {
@@ -15,6 +17,7 @@ export function createEventBus(options: CreateEventBusOptions = {}): EventBus {
   options.init?.(observables);
 
   return {
+    observables,
     getSource(id) {
       const source = observables.get(id);
       if (!source) {
@@ -43,4 +46,3 @@ export function createEventBus(options: CreateEventBusOptions = {}): EventBus {
     },
   };
 }
-

@@ -29,8 +29,11 @@ export {
 } from "./key";
 export { getServerSnapshot, getSsr } from "./options";
 export {
+  getStoragePrefix,
   isPersisted,
   isShared,
+  markPersisted,
+  markPersistedIds,
   persistedIds,
   readPersisted,
   STORAGE_PREFIX,
@@ -43,7 +46,7 @@ import {
   persistedIds,
   readPersisted,
   removePersisted,
-  stopStorageSync,
+  resetPersistRuntime,
 } from "./persist";
 
 function assertKey(key: string): void {
@@ -119,7 +122,6 @@ export function clearPersisted(key?: AnyKey | AnyKey[]): void {
 }
 
 export function reset(): void {
-  stopStorageSync();
   try {
     const bus = getStateInstance();
     for (const key of bus.keys()) {
@@ -128,7 +130,9 @@ export function reset(): void {
   } catch {
     // not initialized
   }
+  resetPersistRuntime();
   resetStateInstance();
   resetOptions();
   clearRegistry();
 }
+

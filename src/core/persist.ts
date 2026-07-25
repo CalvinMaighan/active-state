@@ -1,5 +1,7 @@
-/** localStorage key prefix for persisted store ids. */
+/** Default localStorage key prefix for persisted store ids. */
 export const STORAGE_PREFIX = "active-state:";
+
+let storagePrefix = STORAGE_PREFIX;
 
 const persistIds = new Set<string>();
 /** Persisted keys that also mirror other tabs via the `storage` event. */
@@ -7,6 +9,14 @@ const sharedIds = new Set<string>();
 
 /** Skip disk writes while applying a remote `storage` event (same-tab echo guard). */
 let suppressPersistWrite = false;
+
+export function getStoragePrefix(): string {
+  return storagePrefix;
+}
+
+export function setStoragePrefix(prefix: string): void {
+  storagePrefix = prefix;
+}
 
 export function markPersisted(id: string): void {
   persistIds.add(id);
@@ -16,9 +26,26 @@ export function markShared(id: string): void {
   sharedIds.add(id);
 }
 
+/** Mark many ids persisted (e.g. host app list without per-key `key(..., { persist })`). */
+export function markPersistedIds(ids: string[]): void {
+  for (const id of ids) persistIds.add(id);
+}
+
+/** Mark every currently persisted id as shared (cross-tab). */
+export function shareAllPersisted(): void {
+  for (const id of persistIds) sharedIds.add(id);
+}
+
 export function clearPersistedIds(): void {
   persistIds.clear();
   sharedIds.clear();
+}
+
+export function resetPersistRuntime(): void {
+  clearPersistedIds();
+  storagePrefix = STORAGE_PREFIX;
+  suppressPersistWrite = false;
+  stopStorageSync();
 }
 
 export function isPersisted(id: string): boolean {
@@ -38,7 +65,7 @@ export function sharedIdsList(): string[] {
 }
 
 export function storageKey(id: string): string {
-  return STORAGE_PREFIX + id;
+  return getStoragePrefix() + id;
 }
 
 function canUseStorage(): boolean {
@@ -47,11 +74,17 @@ function canUseStorage(): boolean {
 
 export function readPersisted(id: string): unknown | undefined {
   if (!canUseStorage()) return undefined;
+  const sk = storageKey(id);
   try {
-    const raw = globalThis.localStorage.getItem(storageKey(id));
+    const raw = globalThis.localStorage.getItem(sk);
     if (raw == null) return undefined;
     return JSON.parse(raw) as unknown;
   } catch {
+    try {
+      globalThis.localStorage.removeItem(sk);
+    } catch {
+      /* private mode */
+    }
     return undefined;
   }
 }
@@ -124,8 +157,9 @@ export function applyStoragePayload(
   ) {
     return;
   }
-  if (!key || !key.startsWith(STORAGE_PREFIX) || newValue == null) return;
-  const id = key.slice(STORAGE_PREFIX.length);
+  const prefix = getStoragePrefix();
+  if (!key || !key.startsWith(prefix) || newValue == null) return;
+  const id = key.slice(prefix.length);
   if (!isShared(id)) return;
   try {
     const parsed = JSON.parse(newValue) as unknown;

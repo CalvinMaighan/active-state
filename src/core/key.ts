@@ -39,10 +39,10 @@ type KeyOptions = {
   /** Skip UPPERCASE_IDS check when defining this key. */
   any?: boolean;
   /**
-   * Persist this key to `localStorage` under `active-state:KEY` (browser only).
+   * Persist this key to `localStorage` under `{prefix}KEY` (browser only).
    * Writes on every bus update (`set` / `getStateInstance().update`).
-   * With `<ActiveState ssr />`, storage hydrates after the first client paint
-   * so server HTML stays matched.
+   * With `<ActiveState ssr />`, `hydratePersisted` runs in useLayoutEffect
+   * before paint so server HTML stays matched.
    */
   persist?: boolean;
   /**
@@ -111,4 +111,5 @@ export function catalog(
   }
   return state;
 }
+
 
