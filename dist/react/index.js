@@ -100,9 +100,12 @@ function useActiveState(key3, selector) {
     () => applySelector(get2(id), selectorRef.current),
     getSsr() ? () => applySelector(getServerSnapshot(id), selectorRef.current) : void 0
   );
-  const set2 = (next) => {
-    setState(id, next);
-  };
+  const set2 = useCallback(
+    (next) => {
+      setState(id, next);
+    },
+    [id]
+  );
   return [value, set2];
 }
 
