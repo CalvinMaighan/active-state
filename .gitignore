@@ -5,7 +5,6 @@ examples/**/bun.lock
 
 # output
 out
-dist
 examples/**/dist
 examples/**/.astro
 examples/astro/public/active-state.min.js

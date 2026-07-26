@@ -15,5 +15,6 @@ export {
   type UseLocalStateOptions,
 } from "./use-local-state";
 
-/** Deedee compat — clears `active-state:KEY` from localStorage. */
+/** Alias — clears a persisted key from localStorage. */
 export { clearPersisted as clearLocalStateKey } from "active-state";
+

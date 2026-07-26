@@ -53,9 +53,14 @@ export function useActiveState<T = unknown, S = T>(
       : undefined,
   );
 
-  const set: Setter<T> = (next) => {
-    setState<T>(id, next);
-  };
+  // Stable identity — effects that list the setter in deps must not re-fire every render.
+  const set: Setter<T> = useCallback(
+    (next) => {
+      setState<T>(id, next);
+    },
+    [id],
+  );
 
   return [value, set];
 }
+

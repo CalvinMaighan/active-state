@@ -2,6 +2,7 @@ import {
   catalog,
   clearPersisted,
   get,
+  hydratePersisted,
   init as initState,
   key,
   registeredState,
@@ -12,6 +13,7 @@ import {
   type InitOptions,
 } from "active-state";
 import { bind } from "active-state/dom";
+import { useLayoutEffect } from "react";
 
 export type ActiveStateInit = Record<string, unknown>;
 
@@ -25,15 +27,25 @@ type ActiveStateProps = {
   any?: boolean;
   /**
    * SSR / static-export safe hydration for useActiveState.
-   * Uses init values as the server snapshot — no other setup needed.
+   * Uses init values as the server snapshot; hydrates localStorage in
+   * useLayoutEffect before paint.
    */
   ssr?: boolean;
+  /** localStorage prefix (default `active-state:`). */
+  storagePrefix?: string;
+  /** Mark all persisted keys cross-tab. */
+  sharePersisted?: boolean;
+  /** Extra ids to persist at boot. */
+  persistIds?: string[];
 };
 
 function ActiveStateRoot({
   init,
   any = false,
   ssr = false,
+  storagePrefix,
+  sharePersisted,
+  persistIds,
 }: ActiveStateProps): null {
   if (init == null || Object.keys(init).length === 0) {
     throw new Error(
@@ -42,8 +54,21 @@ function ActiveStateRoot({
     );
   }
   // initState is idempotent — safe under Strict Mode / re-renders
-  const options: InitOptions = { any, ssr };
+  const options: InitOptions = {
+    any,
+    ssr,
+    storagePrefix,
+    sharePersisted,
+    persistIds,
+  };
   initState(init, options);
+
+  useLayoutEffect(() => {
+    if (!ssr) return;
+    if (typeof globalThis.window === "undefined") return;
+    hydratePersisted();
+  }, [ssr]);
+
   return null;
 }
 
@@ -55,6 +80,7 @@ export const ActiveState = Object.assign(ActiveStateRoot, {
   subscribe,
   reset,
   clearPersisted,
+  hydratePersisted,
   bind,
   key,
   catalog,
@@ -66,6 +92,7 @@ export const ActiveState = Object.assign(ActiveStateRoot, {
   subscribe: typeof subscribe;
   reset: typeof reset;
   clearPersisted: typeof clearPersisted;
+  hydratePersisted: typeof hydratePersisted;
   bind: typeof bind;
   key: typeof key;
   catalog: typeof catalog;

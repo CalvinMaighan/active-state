@@ -6,8 +6,9 @@ import { setEnforceKeys, setServerSnapshot, setSsr } from "./options";
 import {
   applyPersistedToState,
   isPersisted,
-  persistedIds,
-  readPersisted,
+  markPersistedIds,
+  setStoragePrefix,
+  shareAllPersisted,
   startStorageSync,
   writePersisted,
 } from "./persist";
@@ -18,9 +19,21 @@ export type InitOptions = {
   /**
    * SSR / static-export safe snapshots for React hydration.
    * Enables useSyncExternalStore in useActiveState.
-   * Persisted keys hydrate on the client after the first paint.
+   * Call `hydratePersisted()` (or mount `<ActiveState ssr />`) before paint
+   * to apply localStorage without a flash.
    */
   ssr?: boolean;
+  /** localStorage key prefix. Default `active-state:`. */
+  storagePrefix?: string;
+  /**
+   * Mark every persisted key as cross-tab (`storage` event).
+   * Useful when the host previously synced all persisted prefs across tabs.
+   */
+  sharePersisted?: boolean;
+  /**
+   * Extra ids to mark persisted at boot (host lists without `key(..., { persist })`).
+   */
+  persistIds?: string[];
 };
 
 /** Persist on every bus write (set, update, helpers) for `persist: true` keys. */
@@ -47,6 +60,18 @@ export function init(
   const enableSsr = options.ssr ?? false;
   setEnforceKeys(!allowAny);
   setSsr(enableSsr);
+
+  if (options.storagePrefix != null) {
+    setStoragePrefix(options.storagePrefix);
+  }
+
+  if (options.persistIds?.length) {
+    markPersistedIds(options.persistIds);
+  }
+
+  if (options.sharePersisted) {
+    shareAllPersisted();
+  }
 
   // Server snapshot always uses the provided defaults (no localStorage).
   setServerSnapshot(initialState);
@@ -76,13 +101,6 @@ export function init(
     bus.update(id, value);
   });
 
-  // Next / SSR: apply localStorage after first client paint.
-  if (enableSsr && typeof globalThis.window !== "undefined") {
-    queueMicrotask(() => {
-      for (const id of persistedIds()) {
-        const stored = readPersisted(id);
-        if (stored !== undefined) bus.update(id, stored);
-      }
-    });
-  }
+  // SSR: do not hydrate here — `<ActiveState ssr />` runs hydratePersisted in
+  // useLayoutEffect (pre-paint). Non-React hosts should call hydratePersisted().
 }
